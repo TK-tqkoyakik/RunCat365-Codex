@@ -118,5 +118,89 @@ namespace RunCat365.Properties {
                 this["CustomRunnerName"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Codex")]
+        public string VisibleAiProviders {
+            get {
+                return ((string)(this["VisibleAiProviders"]));
+            }
+            set {
+                this["VisibleAiProviders"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowCpu {
+            get { return ((bool)(this["ShowCpu"])); }
+            set { this["ShowCpu"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowSystem {
+            get { return ((bool)(this["ShowSystem"])); }
+            set { this["ShowSystem"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowUser {
+            get { return ((bool)(this["ShowUser"])); }
+            set { this["ShowUser"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowIdle {
+            get { return ((bool)(this["ShowIdle"])); }
+            set { this["ShowIdle"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowMemory {
+            get { return ((bool)(this["ShowMemory"])); }
+            set { this["ShowMemory"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowTemperature {
+            get { return ((bool)(this["ShowTemperature"])); }
+            set { this["ShowTemperature"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowCpuGraph {
+            get { return ((bool)(this["ShowCpuGraph"])); }
+            set { this["ShowCpuGraph"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("100")]
+        public int DashboardScale {
+            get { return ((int)(this["DashboardScale"])); }
+            set { this["DashboardScale"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowRefreshButton {
+            get { return ((bool)(this["ShowRefreshButton"])); }
+            set { this["ShowRefreshButton"] = value; }
+        }
     }
 }

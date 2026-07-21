@@ -23,3 +23,11 @@ WapForStore/**/*.assets.cache
 # Claude Code
 .claude/*
 !.claude/skills/
+
+# Local build and preview outputs
+/outputs/
+/RunCat-single/
+/RunCat-final-*/
+/RunCatPreview/
+/*.out.txt
+/*.err.txt

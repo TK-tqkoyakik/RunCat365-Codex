@@ -175,6 +175,11 @@ namespace RunCat365
             };
         }
 
+        internal IReadOnlyList<float> GetTotalHistory()
+        {
+            return cpuInfoList.Select(info => info.Total).ToList();
+        }
+
         internal void Close()
         {
             counters?.Close();

@@ -60,6 +60,9 @@ namespace RunCat365
         private readonly TemperatureRepository temperatureRepository;
         private readonly StorageRepository storageRepository;
         private readonly NetworkRepository networkRepository;
+        private readonly CodexUsageRepository codexUsageRepository;
+        private readonly IReadOnlyList<AiProviderDefinition> aiProviderDefinitions;
+        private readonly DashboardForm dashboardForm;
         private readonly CustomRunnerRepository customRunnerRepository;
         private readonly LaunchAtStartupManager launchAtStartupManager;
         private readonly ContextMenuManager contextMenuManager;
@@ -73,6 +76,7 @@ namespace RunCat365
         private string? customRunnerName;
         private int fetchCounter = 5;
         private bool isFetching;
+        private DashboardDisplaySettings displaySettings = DashboardDisplaySettings.Load();
 
         public RunCat365ApplicationContext()
         {
@@ -94,6 +98,9 @@ namespace RunCat365
             temperatureRepository = new TemperatureRepository();
             storageRepository = new StorageRepository();
             networkRepository = new NetworkRepository();
+            codexUsageRepository = new CodexUsageRepository();
+            aiProviderDefinitions = AiProviderCatalog.GetDefinitions(codexUsageRepository);
+            dashboardForm = new DashboardForm(ShowDashboardDisplaySettings, RefreshDashboard);
             customRunnerRepository = new CustomRunnerRepository();
             launchAtStartupManager = new LaunchAtStartupManager();
 
@@ -119,6 +126,8 @@ namespace RunCat365
                 () => launchAtStartupManager.GetStartup(),
                 s => launchAtStartupManager.ToggleStartup(s),
                 () => OpenProjectPage(),
+                () => dashboardForm.ShowAtCursor(true),
+                () => dashboardForm.ShowAtCursor(true),
                 () => Application.Exit()
             );
 
@@ -319,8 +328,21 @@ namespace RunCat365
             var temperatureInfo = temperatureRepository.Get();
             var storageInfo = storageRepository.Get();
             var networkInfo = networkRepository.Get();
+            var codexUsage = codexUsageRepository.Get();
 
-            contextMenuManager.SetNotifyIconText(GetInfoDescription(cpuInfo, gpuInfo, memoryInfo, temperatureInfo));
+            // Keep the native tray tooltip short. The full information is shown
+            // by the hover/right-click dashboard, without the 63-character limit.
+            contextMenuManager.SetNotifyIconText("RunCat 365");
+            contextMenuManager.SetCodexUsageMenuText(codexUsage.MenuText);
+            dashboardForm.UpdateSnapshot(
+                cpuInfo,
+                cpuRepository.GetTotalHistory(),
+                memoryInfo,
+                temperatureInfo,
+                temperatureUnit,
+                GetVisibleAiUsages(),
+                displaySettings
+            );
 
             var systemInfoValues = new List<string>();
             systemInfoValues.AddRange(cpuInfo.GenerateIndicator());
@@ -341,6 +363,61 @@ namespace RunCat365
             contextMenuManager.SetSystemInfoMenuText(string.Join("\n", [.. systemInfoValues]));
 
             return CalculateInterval(cpuInfo, gpuInfo, memoryInfo);
+        }
+
+        private IReadOnlyList<AiUsageCard> GetVisibleAiUsages()
+        {
+            var usages = new List<AiUsageCard>();
+            foreach (var definition in aiProviderDefinitions)
+            {
+                if (!displaySettings.VisibleAiProviderIds.Contains(definition.Id)) continue;
+                if (!definition.IsDetected) continue;
+                usages.Add(new AiUsageCard(definition.Id, definition.DisplayName, definition.Reader()));
+            }
+
+            return usages;
+        }
+
+        private void ShowDashboardDisplaySettings()
+        {
+            dashboardForm.Hide();
+            using var settingsForm = new DashboardDisplaySettingsForm(aiProviderDefinitions, displaySettings);
+            if (settingsForm.ShowDialog() != DialogResult.OK || settingsForm.Result is null) return;
+
+            displaySettings = settingsForm.Result;
+            displaySettings.Save();
+            FetchSystemInfo();
+        }
+
+        private async void RefreshDashboard()
+        {
+            if (isFetching) return;
+            isFetching = true;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    cpuRepository.Update();
+                    gpuRepository.Update();
+                    temperatureRepository.Update();
+                    memoryRepository.Update();
+                    storageRepository.Update();
+                    networkRepository.Update();
+                });
+
+                var interval = FetchSystemInfo();
+                animateTimer.Stop();
+                animateTimer.Interval = interval;
+                animateTimer.Start();
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine($"Manual refresh failed: {exception.Message}");
+            }
+            finally
+            {
+                isFetching = false;
+            }
         }
 
         private async void FetchTick(object? sender, EventArgs e)
@@ -397,6 +474,7 @@ namespace RunCat365
 
                 contextMenuManager?.HideNotifyIcon();
                 contextMenuManager?.Dispose();
+                dashboardForm?.Dispose();
             }
             base.Dispose(disposing);
         }

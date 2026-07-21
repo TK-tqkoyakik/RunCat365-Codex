@@ -20,6 +20,7 @@ namespace RunCat365
     internal class ContextMenuManager : IDisposable
     {
         private readonly CustomToolStripMenuItem systemInfoMenu = new();
+        private readonly CustomToolStripMenuItem codexUsageMenu = new();
         private readonly NotifyIcon notifyIcon = new();
         private readonly List<Icon> icons = [];
         private readonly Lock iconLock = new();
@@ -48,11 +49,15 @@ namespace RunCat365
             Func<bool> getLaunchAtStartup,
             Func<bool, bool> toggleLaunchAtStartup,
             Action openProjectPage,
+            Action showDashboard,
+            Action showDashboardOnHover,
             Action onExit
         )
         {
             systemInfoMenu.Text = "-\n-\n-\n-\n-";
             systemInfoMenu.Enabled = false;
+            codexUsageMenu.Text = "Codex: waiting for the next turn";
+            codexUsageMenu.Enabled = false;
 
             var runnersMenu = new CustomToolStripMenuItem(Strings.Menu_Runner);
             runnersMenu.SetupSubMenusFromEnum<Runner>(
@@ -189,6 +194,8 @@ namespace RunCat365
 
             var contextMenuStrip = new ContextMenuStrip(new Container());
             contextMenuStrip.Items.AddRange(
+                codexUsageMenu,
+                new ToolStripSeparator(),
                 systemInfoMenu,
                 new ToolStripSeparator(),
                 runnersMenu,
@@ -206,6 +213,14 @@ namespace RunCat365
 
             notifyIcon.Visible = true;
             notifyIcon.ContextMenuStrip = contextMenuStrip;
+            notifyIcon.MouseClick += (sender, e) =>
+            {
+                if (e.Button is MouseButtons.Left or MouseButtons.Right)
+                {
+                    showDashboard();
+                }
+            };
+            notifyIcon.MouseMove += (sender, e) => showDashboardOnHover();
         }
 
         private static void HandleMenuItemSelection<T>(
@@ -460,6 +475,11 @@ namespace RunCat365
         internal void SetSystemInfoMenuText(string text)
         {
             systemInfoMenu.Text = text;
+        }
+
+        internal void SetCodexUsageMenuText(string text)
+        {
+            codexUsageMenu.Text = text;
         }
 
         internal void SetNotifyIconText(string text)

@@ -1,59 +1,81 @@
-# RunCat 365
+# RunCat-Codex for Windows
 
-**A cute running cat animation on your Windows Taskbar.**
+RunCatの猫が、Windowsのタスクバーで走りながらCodexの利用量を教えてくれるModです。
 
-> [!CAUTION]
->
-> - This project is for Windows, so we do not accept inquiries about macOS version.
-> - We do not accept issues or pull requests in languages other than English.
-> - Issues that do not follow the Issue Template will be closed without question.
+## まずこれだけ読めばOK
 
-[![Issues](https://img.shields.io/github/issues/runcat-dev/RunCat365)](https://github.com/runcat-dev/RunCat365/issues)
-[![Forks](https://img.shields.io/github/forks/runcat-dev/RunCat365)](https://github.com/runcat-dev/RunCat365/network/members)
-[![Stars](https://img.shields.io/github/stars/runcat-dev/RunCat365)](https://github.com/runcat-dev/RunCat365/stargazers)
-[![Top Language](https://img.shields.io/github/languages/top/runcat-dev/RunCat365)](https://github.com/runcat-dev/RunCat365/)
-[![Releases](https://img.shields.io/github/v/release/runcat-dev/RunCat365)](https://github.com/runcat-dev/RunCat365/releases)
-[![License](https://img.shields.io/github/license/runcat-dev/RunCat365)](https://github.com/runcat-dev/RunCat365/)
+### できること
 
-`C#` `Win32` `.NET 9.0` `Visual Studio` `RunCat`
+- Codexのモデル名を表示
+- 今開いている会話のContext使用率を表示
+- 5時間・7日間の利用枠を表示
+- CPU、メモリ、温度など、普通のRunCatの情報も表示
+- 猫をクリックすると、情報カードを表示
+- 見えなくなったときは、デスクトップの「RunCat-Codex 再起動」をクリック
 
-## Demo
+利用量はパソコンの中だけで読み取ります。外部のサーバーへ利用量を送る機能はありません。
 
-<img src="./docs/images/demo.gif" width="600" height="200" alt="demo" />
-<br/>
-<img src="./docs/images/overview.png" width="600" height="600" alt="overview" />
-<br/>
-<img src="./docs/images/custom_runner.png" width="600" height="467" alt="overview" />
-<br/>
-<img src="./docs/images/endless_game.png" width="600" height="375" alt="endless game" />
+## 小学生でもできるインストール
 
-## Installation
+1. GitHubの [Releases](https://github.com/TK-tqkoyakik/RunCat365-Codex/releases) を開きます。
+2. いちばん新しいものを開き、`RunCat-Codex-windows-x64.zip` をダウンロードします。
+3. ダウンロードしたZIPを右クリックして、「すべて展開」を押します。
+4. 展開したフォルダーの中にある `RunCat-Codex-Setup.exe` をダブルクリックします。
+5. 画面に出てきた「インストールする」を押します。
+6. タスクバーに猫が出たら成功です。猫をクリックしてみてください。
+7. Codexで1回会話を終えると、利用量が表示されます。
 
-RunCat 365 is available for installation on the Microsoft Store.
+Windowsが「このアプリを実行しますか？」と聞いたら、ダウンロードした場所とファイル名を確認してから「実行」を押します。
 
-- Requirement: Windows 10 version 19041.0 or higher
-- Microsoft Store: https://apps.microsoft.com/detail/9nw5lpnvwfwj
-- Language:
-  - Chinese (simplified)
-  - Chinese (traditional)
-  - English (default)
-  - French
-  - German
-  - Japanese
-  - Korean
-  - Spanish
+## 使い方
 
-## RunCat Developers' Community
+1. Codexを使います。
+2. 猫を左クリックします。
+3. `Model`、`Context`、`5h`、`7d` を見ます。
+4. 表示が古いときは、情報カードの更新ボタンを押します。
+5. 猫が見えないときは、デスクトップの `RunCat-Codex 再起動` を押します。
 
-This is a space for RunCat contributors to communicate closely regarding development and operations.
-We welcome anyone interested in contributing to RunCat.
-However, please note that this is a place for discussing features, not for submitting requests.
-For requests, please create an Issue according to the template.
+## 表示の意味
 
-Portal: https://runcat-dev.github.io
+| 表示 | 意味 |
+| --- | --- |
+| Model | 今使っているCodexのモデル |
+| Context | 今の会話が、モデルの会話メモリをどれくらい使っているか |
+| 5h | 5時間の利用枠の使用量 |
+| 7d | 7日間の利用枠の使用量 |
 
-## Contributors
+## 元になったRunCat・Mac版・作者
 
-<a href="https://github.com/runcat-dev/RunCat365/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=runcat-dev/RunCat365" />
-</a>
+このModは、次のプロジェクトを参考にしています。名前とURLを分けて記載します。
+
+- 元のWindows版：**RunCat 365** — [runcat-dev/RunCat365](https://github.com/runcat-dev/RunCat365)
+- Mac版（このModと同じくカスタムメトリクスを表示できる版）：**RunCat Neo** — [runcat-dev/RunCatNeo](https://github.com/runcat-dev/RunCatNeo)
+- 元になった初期のMac版：**Menubar RunCat** — [Kyome22/menubar_runcat](https://github.com/Kyome22/menubar_runcat)
+- 作者：**Takuto NAKAMURA (Kyome / Kyome22)** — [Kyome22](https://github.com/Kyome22)
+- このMod：**RunCat-Codex for Windows** — [TK-tqkoyakik/RunCat365-Codex](https://github.com/TK-tqkoyakik/RunCat365-Codex)
+
+元プロジェクトのライセンスはApache License 2.0です。詳しくは [LICENSE](./LICENSE) を読んでください。
+
+## Codexとのつなぎ方
+
+インストーラーは、CodexのStopフックに `runcat-codex-hook.ps1` を追加します。Codexのターンが終わると、次のファイルが更新されます。
+
+`%USERPROFILE%\.codex\runcat-usage.json`
+
+既に `hooks.json` がある場合は、変更前にバックアップを作ります。Codexがまだ入っていないパソコンでは、RunCat本体だけ先に使えます。
+
+## 開発者向け
+
+```powershell
+dotnet build RunCat365/RunCat365.csproj
+dotnet publish RunCat365/RunCat365.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish Installer/RunCatCodexInstaller.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+GitHub Actionsは、`v1.0.0` のようなタグを付けてプッシュすると、Windows x64用ZIPを作り、Releaseに添付します。
+
+## 注意
+
+- Windows 10 19041以降、64bit版を対象にしています。
+- これは公式のOpenAIアプリではありません。
+- Codexの利用枠の表示は、Codexが出しているローカルログの内容に依存します。
