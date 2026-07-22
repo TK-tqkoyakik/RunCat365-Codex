@@ -145,7 +145,10 @@ namespace RunCat365
             );
             BackColor = BackgroundColor;
             MinimumSize = Size.Empty;
-            MouseClick += HandleMouseClick;
+            // The dashboard uses WS_EX_NOACTIVATE so it can appear without
+            // stealing focus from the app being used. In that mode WinForms
+            // may not raise MouseClick reliably, while MouseUp still arrives.
+            MouseUp += HandleMouseUp;
             MouseMove += HandleMouseMove;
         }
 
@@ -270,7 +273,7 @@ namespace RunCat365
             }
         }
 
-        private void HandleMouseClick(object? sender, MouseEventArgs e)
+        private void HandleMouseUp(object? sender, MouseEventArgs e)
         {
             var logicalPoint = new Point(
                 (int)Math.Round(e.X / ScaleFactor),
