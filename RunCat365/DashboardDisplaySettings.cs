@@ -241,6 +241,7 @@ namespace RunCat365
         private readonly CheckBox toggleLidActionOnAcPowerCheck;
         private readonly CheckBox toggleLidActionOnBatteryPowerCheck;
         private readonly CapsLockLidActionService? lidActionService;
+        private readonly Label lidActionStatusLabel;
         private readonly Button lidActionButton;
 
         internal DashboardDisplaySettings? Result { get; private set; }
@@ -394,16 +395,26 @@ namespace RunCat365
                 Text = "Caps Lockで切り替える対象",
                 ForeColor = TextColor,
                 Location = new Point(18, systemTop + 232),
-                Size = new Size(404, 132)
+                Size = new Size(404, 178)
             };
             bodyPanel.Controls.Add(lidGroup);
 
+            lidActionStatusLabel = new Label
+            {
+                AutoSize = false,
+                Text = lidActionService is null ? "現在の設定：利用不可" : "現在の設定：確認中…",
+                ForeColor = SecondaryTextColor,
+                Location = new Point(18, 22),
+                Size = new Size(368, 38)
+            };
+            lidGroup.Controls.Add(lidActionStatusLabel);
+
             lidActionButton = new Button
             {
-                Text = lidActionService is null ? "ふた閉じ：利用不可" : "ふた閉じ：確認中…",
+                Text = "今すぐ切り替え",
                 Enabled = lidActionService is not null,
-                Location = new Point(18, 24),
-                Size = new Size(210, 36),
+                Location = new Point(18, 64),
+                Size = new Size(180, 36),
                 UseVisualStyleBackColor = true
             };
             lidActionButton.Click += async (sender, e) => await ToggleLidActionAsync();
@@ -416,7 +427,7 @@ namespace RunCat365
                 Checked = initialSettings.ToggleLidActionOnAcPower,
                 Enabled = lidActionService is not null,
                 ForeColor = TextColor,
-                Location = new Point(18, 68)
+                Location = new Point(18, 108)
             };
             lidGroup.Controls.Add(toggleLidActionOnAcPowerCheck);
 
@@ -427,7 +438,7 @@ namespace RunCat365
                 Checked = initialSettings.ToggleLidActionOnBatteryPower,
                 Enabled = lidActionService is not null,
                 ForeColor = TextColor,
-                Location = new Point(18, 96)
+                Location = new Point(18, 136)
             };
             lidGroup.Controls.Add(toggleLidActionOnBatteryPowerCheck);
 
@@ -525,7 +536,7 @@ namespace RunCat365
             if (IsDisposed) return;
             lidActionButton.Enabled = toggleLidActionOnAcPowerCheck.Checked
                 || toggleLidActionOnBatteryPowerCheck.Checked;
-            lidActionButton.Text = $"ふた閉じ：{GetLidActionText(settings.EffectiveAction)}";
+            lidActionStatusLabel.Text = $"電源接続時：{GetLidActionText(settings.AcPower)}\nバッテリー使用時：{GetLidActionText(settings.BatteryPower)}";
         }
 
         private void HandleLidActionFailed(Exception exception)
@@ -534,7 +545,7 @@ namespace RunCat365
             lidActionButton.Enabled = false;
             toggleLidActionOnAcPowerCheck.Enabled = false;
             toggleLidActionOnBatteryPowerCheck.Enabled = false;
-            lidActionButton.Text = "ふた閉じ：利用不可";
+            lidActionStatusLabel.Text = "現在の設定：利用不可";
         }
 
         private static string GetLidActionText(LidAction action) => action switch
