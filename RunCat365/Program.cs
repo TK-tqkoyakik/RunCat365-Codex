@@ -381,7 +381,11 @@ namespace RunCat365
         private void ShowDashboardDisplaySettings()
         {
             dashboardForm.Hide();
-            using var settingsForm = new DashboardDisplaySettingsForm(aiProviderDefinitions, displaySettings);
+            using var settingsForm = new DashboardDisplaySettingsForm(
+                aiProviderDefinitions,
+                displaySettings,
+                contextMenuManager.LidActionService
+            );
             if (settingsForm.ShowDialog() != DialogResult.OK || settingsForm.Result is null) return;
 
             displaySettings = settingsForm.Result;

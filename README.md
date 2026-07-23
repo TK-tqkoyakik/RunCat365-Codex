@@ -9,11 +9,15 @@ RunCatの猫が、Windowsのタスクバーで走りながらCodexの利用量�
 - Codexのモデル名を表示
 - 今開いている会話のContext使用率を表示
 - 5時間・7日間の利用枠を表示
+- Caps Lockキーで、ふたを閉じたときの動作（スリープ／何もしない）を切り替え
 - CPU、メモリ、温度など、普通のRunCatの情報も表示
+- ダッシュボードの拡大率変更に対応し、長い内容は折り返し・スクロールで確認可能
 - 猫をクリックすると、情報カードを表示
 - 見えなくなったときは、デスクトップの「RunCat-Codex 再起動」をクリック
 
 利用量はパソコンの中だけで読み取ります。外部のサーバーへ利用量を送る機能はありません。
+
+ふた閉じ動作は「設定」→「Caps Lockでふた閉じ動作を切り替え」からも変更できます。アプリが起動している間、Caps Lockキー本来の大文字入力は無効になります。この機能は常時ポーリングせず、キー入力時または設定メニュー表示時だけWindowsの電源設定を読み書きします。
 
 ## 小学生でもできるインストール
 
@@ -70,6 +74,12 @@ Windowsが「このアプリを実行しますか？」と聞いたら、ダウ�
 dotnet build RunCat365/RunCat365.csproj
 dotnet publish RunCat365/RunCat365.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 dotnet publish Installer/RunCatCodexInstaller.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+デスクトップの「RunCat-Codex 再起動」は、ソースの更新を検知すると自動でRunCat365を発行してから起動します。手動で起動する場合は次です。
+
+```powershell
+.\dev-restart-runcat.ps1
 ```
 
 GitHub Actionsは、`v1.0.0` のようなタグを付けてプッシュすると、Windows x64用ZIPを作り、Releaseに添付します。

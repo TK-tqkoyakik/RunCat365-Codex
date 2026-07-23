@@ -226,16 +226,20 @@ namespace RunCat365
         private readonly CheckBox showCpuGraphCheck;
         private readonly ComboBox dashboardScaleCombo;
         private readonly CheckBox showRefreshButtonCheck;
+        private readonly CapsLockLidActionService? lidActionService;
+        private readonly Button lidActionButton;
 
         internal DashboardDisplaySettings? Result { get; private set; }
 
         internal DashboardDisplaySettingsForm(
             IReadOnlyList<AiProviderDefinition> definitions,
-            DashboardDisplaySettings settings
+            DashboardDisplaySettings settings,
+            CapsLockLidActionService? lidActionService = null
         )
         {
             providerDefinitions = definitions;
             initialSettings = settings.Clone();
+            this.lidActionService = lidActionService;
 
             Text = "表示設定";
             StartPosition = FormStartPosition.CenterScreen;
@@ -244,10 +248,26 @@ namespace RunCat365
             MinimizeBox = false;
             ShowInTaskbar = false;
             TopMost = true;
+            AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(440, 660);
             BackColor = BackgroundColor;
             ForeColor = TextColor;
             Font = new Font("Segoe UI", 10f);
+
+            var bodyScroll = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = BackgroundColor
+            };
+            var bodyPanel = new Panel
+            {
+                Location = Point.Empty,
+                Size = new Size(440, 650),
+                BackColor = BackgroundColor
+            };
+            bodyScroll.Controls.Add(bodyPanel);
+            Controls.Add(bodyScroll);
 
             var title = new Label
             {
@@ -256,7 +276,7 @@ namespace RunCat365
                 Font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold),
                 Location = new Point(22, 18)
             };
-            Controls.Add(title);
+            bodyPanel.Controls.Add(title);
 
             var help = new Label
             {
@@ -266,7 +286,7 @@ namespace RunCat365
                 ForeColor = SecondaryTextColor,
                 Location = new Point(23, 52)
             };
-            Controls.Add(help);
+            bodyPanel.Controls.Add(help);
 
             var sizeGroup = new GroupBox
             {
@@ -275,7 +295,7 @@ namespace RunCat365
                 Location = new Point(18, 94),
                 Size = new Size(404, 58)
             };
-            Controls.Add(sizeGroup);
+            bodyPanel.Controls.Add(sizeGroup);
 
             var sizeLabel = new Label
             {
@@ -309,14 +329,15 @@ namespace RunCat365
             };
             sizeGroup.Controls.Add(showRefreshButtonCheck);
 
+            var aiGroupHeight = Math.Max(175, 48 + providerDefinitions.Count * 32);
             var aiGroup = new GroupBox
             {
                 Text = "AI使用量",
                 ForeColor = TextColor,
                 Location = new Point(18, 164),
-                Size = new Size(404, 175)
+                Size = new Size(404, aiGroupHeight)
             };
-            Controls.Add(aiGroup);
+            bodyPanel.Controls.Add(aiGroup);
 
             var providerY = 28;
             foreach (var definition in providerDefinitions)
@@ -336,14 +357,15 @@ namespace RunCat365
                 providerY += 32;
             }
 
+            var systemTop = 164 + aiGroupHeight + 13;
             var systemGroup = new GroupBox
             {
                 Text = "システム情報",
                 ForeColor = TextColor,
-                Location = new Point(18, 352),
+                Location = new Point(18, systemTop),
                 Size = new Size(404, 220)
             };
-            Controls.Add(systemGroup);
+            bodyPanel.Controls.Add(systemGroup);
 
             showCpuCheck = AddSystemCheck(systemGroup, "CPU", initialSettings.ShowCpu, 28);
             showSystemCheck = AddSystemCheck(systemGroup, "System", initialSettings.ShowSystem, 56);
@@ -353,26 +375,60 @@ namespace RunCat365
             showTemperatureCheck = AddSystemCheck(systemGroup, "温度", initialSettings.ShowTemperature, 168);
             showCpuGraphCheck = AddSystemCheck(systemGroup, "CPUグラフ", initialSettings.ShowCpuGraph, 196);
 
+            lidActionButton = new Button
+            {
+                Text = lidActionService is null ? "ふた閉じ：利用不可" : "ふた閉じ：確認中…",
+                Enabled = lidActionService is not null,
+                Location = new Point(18, systemTop + 238),
+                Size = new Size(210, 36),
+                UseVisualStyleBackColor = true
+            };
+            lidActionButton.Click += async (sender, e) => await ToggleLidActionAsync();
+            bodyPanel.Controls.Add(lidActionButton);
+
+            bodyPanel.Height = Math.Max(650, lidActionButton.Bottom + 18);
+            bodyScroll.AutoScrollMinSize = bodyPanel.Size;
+
+            if (lidActionService is not null)
+            {
+                lidActionService.StateChanged += HandleLidActionStateChanged;
+                lidActionService.Failed += HandleLidActionFailed;
+                Shown += async (sender, e) => await RefreshLidActionButtonAsync();
+                FormClosed += (sender, e) =>
+                {
+                    lidActionService.StateChanged -= HandleLidActionStateChanged;
+                    lidActionService.Failed -= HandleLidActionFailed;
+                };
+            }
+
+            var actionPanel = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 58,
+                BackColor = BackgroundColor
+            };
+            Controls.Add(actionPanel);
+
             var saveButton = new Button
             {
                 Text = "保存",
                 DialogResult = DialogResult.OK,
-                Location = new Point(240, 590),
+                Location = new Point(222, 11),
                 Size = new Size(82, 36),
                 UseVisualStyleBackColor = true
             };
             saveButton.Click += (sender, e) => SaveResult();
-            Controls.Add(saveButton);
+            actionPanel.Controls.Add(saveButton);
 
             var cancelButton = new Button
             {
                 Text = "キャンセル",
                 DialogResult = DialogResult.Cancel,
-                Location = new Point(330, 590),
+                Location = new Point(312, 11),
                 Size = new Size(92, 36),
                 UseVisualStyleBackColor = true
             };
-            Controls.Add(cancelButton);
+            actionPanel.Controls.Add(cancelButton);
             AcceptButton = saveButton;
             CancelButton = cancelButton;
         }
@@ -390,6 +446,53 @@ namespace RunCat365
             parent.Controls.Add(check);
             return check;
         }
+
+        private async Task RefreshLidActionButtonAsync()
+        {
+            if (lidActionService is null || IsDisposed) return;
+
+            try
+            {
+                var settings = await Task.Run(LidPowerSettings.Read);
+                HandleLidActionStateChanged(settings);
+            }
+            catch (Exception exception)
+            {
+                HandleLidActionFailed(exception);
+            }
+        }
+
+        private async Task ToggleLidActionAsync()
+        {
+            if (lidActionService is null) return;
+            lidActionButton.Enabled = false;
+            lidActionButton.Text = "ふた閉じ：切り替え中…";
+            await lidActionService.ToggleAsync();
+            if (!IsDisposed) lidActionButton.Enabled = true;
+        }
+
+        private void HandleLidActionStateChanged(LidSettings settings)
+        {
+            if (IsDisposed) return;
+            lidActionButton.Enabled = true;
+            lidActionButton.Text = $"ふた閉じ：{GetLidActionText(settings.EffectiveAction)}";
+        }
+
+        private void HandleLidActionFailed(Exception exception)
+        {
+            if (IsDisposed) return;
+            lidActionButton.Enabled = false;
+            lidActionButton.Text = "ふた閉じ：利用不可";
+        }
+
+        private static string GetLidActionText(LidAction action) => action switch
+        {
+            LidAction.Sleep => "スリープ",
+            LidAction.DoNothing => "何もしない",
+            LidAction.Hibernate => "休止状態",
+            LidAction.Shutdown => "シャットダウン",
+            _ => "設定が混在"
+        };
 
         private void SaveResult()
         {
