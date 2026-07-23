@@ -21,11 +21,17 @@ function Show-RestartError([string] $message) {
 }
 
 function Stop-CurrentRunCat {
-    $targetPath = [IO.Path]::GetFullPath($outputExe)
+    $targetPaths = @([IO.Path]::GetFullPath($outputExe))
+    $releaseRoot = Join-Path $repoRoot "RunCat365\bin"
+    $releaseExecutables = @(Get-ChildItem -LiteralPath $releaseRoot -Recurse -Filter "RunCat 365.exe" -File -ErrorAction SilentlyContinue)
+    foreach ($releaseExecutable in $releaseExecutables) {
+        $targetPaths += [IO.Path]::GetFullPath($releaseExecutable.FullName)
+    }
+
     foreach ($processName in @("RunCat365", "RunCat 365")) {
         foreach ($process in @(Get-Process -Name $processName -ErrorAction SilentlyContinue)) {
             try {
-                if ($process.Path -and ([IO.Path]::GetFullPath($process.Path) -ieq $targetPath)) {
+                if ($process.Path -and ($targetPaths -contains [IO.Path]::GetFullPath($process.Path))) {
                     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
                 }
             }
@@ -50,27 +56,28 @@ try {
     $latestSource = $sourceFiles |
         Sort-Object LastWriteTimeUtc -Descending |
         Select-Object -First 1
-    $needsPublish = -not (Test-Path -LiteralPath $outputExe) -or
-        $latestSource.LastWriteTimeUtc -gt (Get-Item -LiteralPath $outputExe).LastWriteTimeUtc
+    $releaseRoot = Join-Path $repoRoot "RunCat365\bin"
+    $releaseExecutable = Get-ChildItem -LiteralPath $releaseRoot -Recurse -Filter "RunCat 365.exe" -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending |
+        Select-Object -First 1
+    $needsBuild = $null -eq $releaseExecutable -or
+        $latestSource.LastWriteTimeUtc -gt $releaseExecutable.LastWriteTimeUtc
 
-    if ($needsPublish) {
+    if ($needsBuild) {
         Stop-CurrentRunCat
-        New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 
-        $publishArguments = @(
-            "publish",
+        $buildArguments = @(
+            "build",
             $projectPath,
             "--configuration", "Release",
-            "--runtime", "win-x64",
-            "--self-contained", "false",
-            "--output", $outputDirectory,
-            "-p:AssemblyName=RunCat365"
+            "--no-restore",
+            "--nologo"
         )
         $startInfo = New-Object System.Diagnostics.ProcessStartInfo
         $startInfo.FileName = "dotnet"
         $startInfo.UseShellExecute = $false
         $startInfo.CreateNoWindow = $true
-        $startInfo.Arguments = ($publishArguments | ForEach-Object {
+        $startInfo.Arguments = ($buildArguments | ForEach-Object {
             if ($_ -match "\s") { '"' + $_ + '"' } else { $_ }
         }) -join " "
 
@@ -83,16 +90,40 @@ try {
         $exitCode = $publisher.ExitCode
         $publisher.Dispose()
         if ($exitCode -ne 0) {
-            throw "Publish failed. Exit code: $exitCode"
+            throw "Build failed. Exit code: $exitCode"
         }
     }
 
-    if (-not (Test-Path -LiteralPath $outputExe)) {
-        throw "Published RunCat365.exe was not found.`n$outputExe"
+    $releaseExecutable = Get-ChildItem -LiteralPath $releaseRoot -Recurse -Filter "RunCat 365.exe" -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending |
+        Select-Object -First 1
+    if ($null -eq $releaseExecutable) {
+        throw "Built RunCat 365.exe was not found under`n$releaseRoot"
     }
 
     Stop-CurrentRunCat
-    Start-Process -FilePath $outputExe -WorkingDirectory $outputDirectory
+    $runInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $runInfo.FileName = "dotnet"
+    $runInfo.WorkingDirectory = $repoRoot
+    $runInfo.UseShellExecute = $false
+    $runInfo.CreateNoWindow = $true
+    $runArguments = @(
+        "run",
+        "--project", $projectPath,
+        "--configuration", "Release",
+        "--no-build",
+        "--no-restore",
+        "--no-launch-profile"
+    )
+    $runInfo.Arguments = ($runArguments | ForEach-Object {
+        if ($_ -match "\s") { '"' + $_ + '"' } else { $_ }
+    }) -join " "
+    $runner = New-Object System.Diagnostics.Process
+    $runner.StartInfo = $runInfo
+    if (-not $runner.Start()) {
+        throw "Could not start dotnet run."
+    }
+    $runner.Dispose()
 }
 catch {
     Show-RestartError $_.Exception.Message

@@ -92,7 +92,7 @@ dotnet publish RunCat365/RunCat365.csproj -c Release -r win-x64 --self-contained
 dotnet publish Installer/RunCatCodexInstaller.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-デスクトップの「RunCat-Codex 再起動」は、ソースの更新を検知すると自動でRunCat365を発行してから起動します。手動で起動する場合は次です。
+デスクトップの「RunCat-Codex 再起動」は、ソースが更新されていればReleaseビルドを行い、`dotnet`経由でRunCat365を起動します。Windowsの開発用アプリ制御ポリシーで未署名の発行EXEがブロックされる環境にも対応しています。手動で起動する場合は次です。
 
 ```powershell
 .\dev-restart-runcat.ps1
