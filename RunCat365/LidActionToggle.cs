@@ -111,7 +111,9 @@ namespace RunCat365
 
         internal static LidSettings Read()
         {
-            var result = RunPowerCfg("/QUERY", CurrentScheme, ButtonsSubgroup);
+            // LIDACTION is a hidden Windows power setting. /QUERY omits it,
+            // while /QH includes it on systems that support lid actions.
+            var result = RunPowerCfg("/QH", CurrentScheme, ButtonsSubgroup);
             var section = GetLidActionSection(result.Output);
             var values = HexValue.Matches(section)
                 .Select(match => Convert.ToInt32(match.Groups[1].Value, 16))
