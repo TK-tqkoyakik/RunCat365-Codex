@@ -29,6 +29,8 @@ namespace RunCat365
         private readonly SynchronizationContext uiContext;
         private readonly CapsLockKeyboardHook keyboardHook;
         private readonly SemaphoreSlim operationLock = new(1, 1);
+        private volatile bool toggleAcPower = true;
+        private volatile bool toggleBatteryPower = true;
         private bool disposed;
 
         internal event Action<LidSettings>? StateChanged;
@@ -37,8 +39,14 @@ namespace RunCat365
         internal CapsLockLidActionService()
         {
             uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
-            keyboardHook = new CapsLockKeyboardHook();
+            keyboardHook = new CapsLockKeyboardHook(() => !disposed && (toggleAcPower || toggleBatteryPower));
             keyboardHook.CapsLockPressed += HandleCapsLockPressed;
+        }
+
+        internal void ConfigureToggleTargets(bool acPower, bool batteryPower)
+        {
+            toggleAcPower = acPower;
+            toggleBatteryPower = batteryPower;
         }
 
         internal async Task ToggleAsync()
@@ -47,13 +55,21 @@ namespace RunCat365
 
             try
             {
-                var current = await Task.Run(LidPowerSettings.Read);
-                var target = current.EffectiveAction == LidAction.Sleep
-                    ? LidAction.DoNothing
-                    : LidAction.Sleep;
+                var changeAcPower = toggleAcPower;
+                var changeBatteryPower = toggleBatteryPower;
+                if (!changeAcPower && !changeBatteryPower) return;
 
-                await Task.Run(() => LidPowerSettings.Set(target));
-                StateChanged?.Invoke(new LidSettings(target, target));
+                var current = await Task.Run(LidPowerSettings.Read);
+                var targetAcPower = changeAcPower ? ToggleAction(current.AcPower) : current.AcPower;
+                var targetBatteryPower = changeBatteryPower ? ToggleAction(current.BatteryPower) : current.BatteryPower;
+
+                await Task.Run(() => LidPowerSettings.Set(
+                    targetAcPower,
+                    targetBatteryPower,
+                    changeAcPower,
+                    changeBatteryPower
+                ));
+                StateChanged?.Invoke(new LidSettings(targetAcPower, targetBatteryPower));
             }
             catch (Exception exception)
             {
@@ -64,6 +80,10 @@ namespace RunCat365
                 operationLock.Release();
             }
         }
+
+        private static LidAction ToggleAction(LidAction action) => action == LidAction.Sleep
+            ? LidAction.DoNothing
+            : LidAction.Sleep;
 
         internal async Task RefreshAsync()
         {
@@ -127,15 +147,32 @@ namespace RunCat365
             return new LidSettings(ToLidAction(values[0]), ToLidAction(values[1]));
         }
 
-        internal static void Set(LidAction action)
+        internal static void Set(
+            LidAction acPowerAction,
+            LidAction batteryPowerAction,
+            bool setAcPower,
+            bool setBatteryPower
+        )
+        {
+            if (setAcPower)
+            {
+                SetPowerValue("/SETACVALUEINDEX", acPowerAction);
+            }
+
+            if (setBatteryPower)
+            {
+                SetPowerValue("/SETDCVALUEINDEX", batteryPowerAction);
+            }
+        }
+
+        private static void SetPowerValue(string command, LidAction action)
         {
             if (action is not (LidAction.Sleep or LidAction.DoNothing))
             {
                 throw new ArgumentOutOfRangeException(nameof(action));
             }
 
-            RunPowerCfg("/SETACVALUEINDEX", CurrentScheme, ButtonsSubgroup, LidActionSettingGuid, ((int)action).ToString());
-            RunPowerCfg("/SETDCVALUEINDEX", CurrentScheme, ButtonsSubgroup, LidActionSettingGuid, ((int)action).ToString());
+            RunPowerCfg(command, CurrentScheme, ButtonsSubgroup, LidActionSettingGuid, ((int)action).ToString());
         }
 
         private static string GetLidActionSection(string output)
@@ -224,13 +261,15 @@ namespace RunCat365
         private const int WmSysKeyUp = 0x0105;
         private const int VkCapital = 0x14;
         private readonly LowLevelKeyboardProc callback;
+        private readonly Func<bool> shouldSuppress;
         private IntPtr hookHandle;
         private bool disposed;
 
         internal event EventHandler? CapsLockPressed;
 
-        internal CapsLockKeyboardHook()
+        internal CapsLockKeyboardHook(Func<bool> shouldSuppress)
         {
+            this.shouldSuppress = shouldSuppress;
             callback = HookCallback;
             hookHandle = SetWindowsHookEx(WhKeyboardLl, callback, GetModuleHandle(null), 0);
             if (hookHandle == IntPtr.Zero)
@@ -253,7 +292,7 @@ namespace RunCat365
 
         private IntPtr HookCallback(int code, IntPtr wParam, IntPtr lParam)
         {
-            if (code >= 0 && Marshal.ReadInt32(lParam) == VkCapital)
+            if (code >= 0 && shouldSuppress() && Marshal.ReadInt32(lParam) == VkCapital)
             {
                 var message = wParam.ToInt32();
                 if (message is WmKeyDown or WmSysKeyDown)

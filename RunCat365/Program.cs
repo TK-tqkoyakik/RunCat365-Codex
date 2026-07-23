@@ -81,6 +81,7 @@ namespace RunCat365
         public RunCat365ApplicationContext()
         {
             UserSettings.Default.Reload();
+            displaySettings = DashboardDisplaySettings.Load();
             _ = Enum.TryParse(UserSettings.Default.Runner, out runner);
             _ = Enum.TryParse(UserSettings.Default.Theme, out manualTheme);
             _ = Enum.TryParse(UserSettings.Default.TemperatureUnit, out temperatureUnit);
@@ -129,6 +130,10 @@ namespace RunCat365
                 () => dashboardForm.ShowAtCursor(true),
                 () => dashboardForm.ShowAtCursor(true),
                 () => Application.Exit()
+            );
+            contextMenuManager.LidActionService?.ConfigureToggleTargets(
+                displaySettings.ToggleLidActionOnAcPower,
+                displaySettings.ToggleLidActionOnBatteryPower
             );
 
             if (customRunnerName is not null)
@@ -390,6 +395,10 @@ namespace RunCat365
 
             displaySettings = settingsForm.Result;
             displaySettings.Save();
+            contextMenuManager.LidActionService?.ConfigureToggleTargets(
+                displaySettings.ToggleLidActionOnAcPower,
+                displaySettings.ToggleLidActionOnBatteryPower
+            );
             FetchSystemInfo();
         }
 

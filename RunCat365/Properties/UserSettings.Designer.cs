@@ -202,5 +202,21 @@ namespace RunCat365.Properties {
             get { return ((bool)(this["ShowRefreshButton"])); }
             set { this["ShowRefreshButton"] = value; }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ToggleLidActionOnAcPower {
+            get { return ((bool)(this["ToggleLidActionOnAcPower"])); }
+            set { this["ToggleLidActionOnAcPower"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ToggleLidActionOnBatteryPower {
+            get { return ((bool)(this["ToggleLidActionOnBatteryPower"])); }
+            set { this["ToggleLidActionOnBatteryPower"] = value; }
+        }
     }
 }
