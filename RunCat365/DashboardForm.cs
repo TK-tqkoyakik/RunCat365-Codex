@@ -10,6 +10,7 @@ namespace RunCat365
 {
     internal sealed class DashboardForm : Form
     {
+        private readonly Panel scrollViewport;
         private readonly DashboardView dashboardView;
         private readonly FormsTimer hoverTimer;
         private Point triggerPoint;
@@ -26,11 +27,19 @@ namespace RunCat365
             ClientSize = new Size(430, 580);
             BackColor = DashboardView.BackgroundColor;
 
+            scrollViewport = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = DashboardView.BackgroundColor,
+                TabStop = false
+            };
             dashboardView = new DashboardView(showDisplaySettings, refreshDashboard)
             {
-                Dock = DockStyle.Fill
+                Location = Point.Empty
             };
-            Controls.Add(dashboardView);
+            scrollViewport.Controls.Add(dashboardView);
+            Controls.Add(scrollViewport);
             hoverTimer = new FormsTimer { Interval = 80 };
             hoverTimer.Tick += (sender, e) => HideWhenPointerLeaves();
             FormClosed += (sender, e) => hoverTimer.Dispose();
@@ -67,7 +76,8 @@ namespace RunCat365
                 displaySettings
             );
             var preferredSize = dashboardView.GetPreferredSize();
-            if (ClientSize != preferredSize) ClientSize = preferredSize;
+            dashboardView.Size = preferredSize;
+            SetViewportSize(preferredSize, Screen.FromPoint(Cursor.Position).WorkingArea, preserveScroll: true);
         }
 
         internal void ShowAtCursor(bool hideWhenPointerLeaves)
@@ -77,6 +87,7 @@ namespace RunCat365
             autoHide = hideWhenPointerLeaves;
             var screen = Screen.FromPoint(cursor);
             var workArea = screen.WorkingArea;
+            SetViewportSize(dashboardView.Size, workArea, preserveScroll: true);
             var x = Math.Clamp(cursor.X - Width + 24, workArea.Left, workArea.Right - Width);
             var y = cursor.Y - Height - 12;
             if (y < workArea.Top)
@@ -89,6 +100,25 @@ namespace RunCat365
             BringToFront();
             if (autoHide) hoverTimer.Start();
             else hoverTimer.Stop();
+        }
+
+        private void SetViewportSize(Size preferredSize, Rectangle workArea, bool preserveScroll)
+        {
+            var oldScroll = scrollViewport.AutoScrollPosition;
+            var maxWidth = Math.Max(320, workArea.Width - 32);
+            var maxHeight = Math.Max(220, workArea.Height - 32);
+            var viewportSize = new Size(
+                Math.Min(Math.Max(320, preferredSize.Width), maxWidth),
+                Math.Min(Math.Max(220, preferredSize.Height), maxHeight)
+            );
+
+            scrollViewport.AutoScrollMinSize = preferredSize;
+            if (ClientSize != viewportSize) ClientSize = viewportSize;
+
+            if (preserveScroll)
+            {
+                scrollViewport.AutoScrollPosition = new Point(-oldScroll.X, -oldScroll.Y);
+            }
         }
 
         private void HideWhenPointerLeaves()
@@ -227,13 +257,15 @@ namespace RunCat365
                 );
             }
 
-            var logicalWidth = Math.Clamp(118 + requiredTextWidth + 30, 430, 660);
+            // Keep a reasonable maximum width and let long content wrap inside
+            // cards instead of pushing the whole dashboard off-screen.
+            var logicalWidth = Math.Clamp(118 + requiredTextWidth + 30, 430, 760);
             systemCardTop = HeaderHeight;
             systemCardHeight = displaySettings.HasSystemContent ? CalculateSystemCardHeight() : 0;
             var currentTop = systemCardHeight > 0 ? systemCardTop + systemCardHeight + 18 : HeaderHeight;
             foreach (var card in aiUsages)
             {
-                currentTop += CalculateAiCardHeight(card) + 18;
+                currentTop += CalculateAiCardHeight(card, logicalWidth) + 18;
             }
 
             var logicalHeight = Math.Max(110, currentTop + 2);
@@ -269,7 +301,7 @@ namespace RunCat365
             foreach (var card in aiUsages)
             {
                 DrawAiCard(g, card, currentTop);
-                currentTop += CalculateAiCardHeight(card) + 18;
+                currentTop += CalculateAiCardHeight(card, RenderWidth) + 18;
             }
         }
 
@@ -402,28 +434,31 @@ namespace RunCat365
 
         private void DrawAiCard(Graphics g, AiUsageCard cardInfo, int top)
         {
-            var card = new Rectangle(14, top, RenderWidth - 28, Math.Max(220, CalculateAiCardHeight(cardInfo)));
+            var card = new Rectangle(14, top, RenderWidth - 28, CalculateAiCardHeight(cardInfo, RenderWidth));
             DrawCard(g, card);
             DrawAiIcon(g, new Point(58, card.Top + card.Height / 2));
 
             using var titleFont = new Font("Segoe UI Semibold", 24f, FontStyle.Bold, GraphicsUnit.Pixel);
             using var bodyFont = new Font("Segoe UI Semibold", 18f, FontStyle.Bold, GraphicsUnit.Pixel);
             var lineWidth = Math.Max(120, RenderWidth - 142);
-            DrawText(g, cardInfo.Usage.Title, titleFont, PrimaryTextColor, new Rectangle(118, card.Top + 14, lineWidth, 30), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            var titleHeight = MeasureWrappedTextHeight(cardInfo.Usage.Title, titleFont, lineWidth);
+            DrawText(g, cardInfo.Usage.Title, titleFont, PrimaryTextColor, new Rectangle(118, card.Top + 14, lineWidth, titleHeight), TextFormatFlags.Left, wrap: true);
 
-            var y = card.Top + 49;
+            var y = card.Top + 14 + titleHeight + 8;
             foreach (var metric in cardInfo.Usage.Metrics)
             {
-                DrawText(g, $"{metric.Title}: {metric.FormattedValue}", bodyFont, PrimaryTextColor, new Rectangle(118, y, lineWidth, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                y += 27;
+                var metricHeight = MeasureWrappedTextHeight($"{metric.Title}: {metric.FormattedValue}", bodyFont, lineWidth);
+                DrawText(g, $"{metric.Title}: {metric.FormattedValue}", bodyFont, PrimaryTextColor, new Rectangle(118, y, lineWidth, metricHeight), TextFormatFlags.Left, wrap: true);
+                y += metricHeight + 5;
                 if (metric.NormalizedValue.HasValue)
                 {
                     DrawProgressBar(g, new Rectangle(118, y, Math.Max(100, RenderWidth - 180), 16), metric.NormalizedValue.Value);
-                    y += 25;
+                    y += 24;
                 }
             }
 
-            DrawText(g, GetUpdatedText(cardInfo.Usage), bodyFont, SecondaryTextColor, new Rectangle(118, card.Bottom - 32, lineWidth, 25), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            var updatedHeight = MeasureWrappedTextHeight(GetUpdatedText(cardInfo.Usage), bodyFont, lineWidth);
+            DrawText(g, GetUpdatedText(cardInfo.Usage), bodyFont, SecondaryTextColor, new Rectangle(118, card.Bottom - 14 - updatedHeight, lineWidth, updatedHeight), TextFormatFlags.Left, wrap: true);
         }
 
         private void DrawCard(Graphics g, Rectangle rect)
@@ -514,16 +549,20 @@ namespace RunCat365
             return 20 + (displaySettings.ShowCpu ? 32 : 0) + bodyCount * 26 + (displaySettings.ShowCpuGraph ? 42 : 0) + 12;
         }
 
-        private static int CalculateAiCardHeight(AiUsageCard card)
+        private static int CalculateAiCardHeight(AiUsageCard card, int logicalWidth)
         {
-            var contentHeight = 49;
+            using var titleFont = new Font("Segoe UI Semibold", 24f, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var bodyFont = new Font("Segoe UI Semibold", 18f, FontStyle.Bold, GraphicsUnit.Pixel);
+            var lineWidth = Math.Max(120, logicalWidth - 142);
+            var contentHeight = 14 + MeasureWrappedTextHeight(card.Usage.Title, titleFont, lineWidth) + 8;
             foreach (var metric in card.Usage.Metrics)
             {
-                contentHeight += 27;
+                contentHeight += MeasureWrappedTextHeight($"{metric.Title}: {metric.FormattedValue}", bodyFont, lineWidth) + 5;
                 if (metric.NormalizedValue.HasValue) contentHeight += 25;
             }
 
-            return Math.Max(240, contentHeight + 52);
+            contentHeight += 8 + MeasureWrappedTextHeight(GetUpdatedText(card.Usage), bodyFont, lineWidth) + 14;
+            return Math.Max(240, contentHeight);
         }
 
         private string GetTemperatureValue()
@@ -540,7 +579,18 @@ namespace RunCat365
                 : "Last updated: waiting for data";
         }
 
-        private static void DrawText(Graphics g, string text, Font font, Color color, Rectangle rect, TextFormatFlags flags)
+        private static int MeasureWrappedTextHeight(string text, Font font, int width)
+        {
+            var measured = TextRenderer.MeasureText(
+                text,
+                font,
+                new Size(Math.Max(1, width), int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix
+            );
+            return Math.Max(font.Height + 2, measured.Height + 2);
+        }
+
+        private static void DrawText(Graphics g, string text, Font font, Color color, Rectangle rect, TextFormatFlags flags, bool wrap = false)
         {
             // TextRenderer uses device pixels and does not reliably follow the
             // dashboard's Graphics transform. That made the glyphs stay large
@@ -551,8 +601,10 @@ namespace RunCat365
             {
                 Alignment = StringAlignment.Near,
                 LineAlignment = StringAlignment.Center,
-                FormatFlags = StringFormatFlags.NoWrap,
-                Trimming = (flags & TextFormatFlags.EndEllipsis) != 0
+                FormatFlags = wrap ? StringFormatFlags.LineLimit : StringFormatFlags.NoWrap,
+                Trimming = wrap
+                    ? StringTrimming.None
+                    : (flags & TextFormatFlags.EndEllipsis) != 0
                     ? StringTrimming.EllipsisCharacter
                     : StringTrimming.None
             };

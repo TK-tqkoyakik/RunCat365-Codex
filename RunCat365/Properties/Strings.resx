@@ -135,6 +135,9 @@
   <data name="Menu_EndlessGame" xml:space="preserve">
     <value>Endless Game</value>
   </data>
+  <data name="Menu_CapsLockLidAction" xml:space="preserve">
+    <value>Toggle lid action with Caps Lock</value>
+  </data>
   <data name="Menu_Information" xml:space="preserve">
     <value>Information</value>
   </data>

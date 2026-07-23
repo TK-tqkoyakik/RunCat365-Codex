@@ -14,6 +14,7 @@
 
 using RunCat365.Properties;
 using System.ComponentModel;
+using System.Globalization;
 
 namespace RunCat365
 {
@@ -21,6 +22,7 @@ namespace RunCat365
     {
         private readonly CustomToolStripMenuItem systemInfoMenu = new();
         private readonly CustomToolStripMenuItem codexUsageMenu = new();
+        private readonly CustomToolStripMenuItem capsLockLidActionMenu = new();
         private readonly NotifyIcon notifyIcon = new();
         private readonly List<Icon> icons = [];
         private readonly Lock iconLock = new();
@@ -28,6 +30,7 @@ namespace RunCat365
         private EndlessGameForm? endlessGameForm;
         private CustomRunnerForm? customRunnerForm;
         private List<Bitmap>? customRunnerSourceFrames;
+        private readonly CapsLockLidActionService? capsLockLidActionService;
 
         internal ContextMenuManager(
             Func<Runner> getRunner,
@@ -58,6 +61,21 @@ namespace RunCat365
             systemInfoMenu.Enabled = false;
             codexUsageMenu.Text = "Codex: waiting for the next turn";
             codexUsageMenu.Enabled = false;
+
+            capsLockLidActionMenu.Text = Strings.Menu_CapsLockLidAction;
+            try
+            {
+                capsLockLidActionService = new CapsLockLidActionService();
+                capsLockLidActionService.StateChanged += OnLidActionStateChanged;
+                capsLockLidActionService.Failed += OnLidActionFailed;
+                capsLockLidActionMenu.Click += async (sender, e) => await capsLockLidActionService.ToggleAsync();
+            }
+            catch (Exception exception)
+            {
+                capsLockLidActionService = null;
+                capsLockLidActionMenu.Enabled = false;
+                Console.WriteLine($"Caps Lock lid action is unavailable: {exception.Message}");
+            }
 
             var runnersMenu = new CustomToolStripMenuItem(Strings.Menu_Runner);
             runnersMenu.SetupSubMenusFromEnum<Runner>(
@@ -162,8 +180,16 @@ namespace RunCat365
                 speedSourceMenu,
                 fpsMaxLimitMenu,
                 temperatureUnitMenu,
-                launchAtStartupMenu
+                launchAtStartupMenu,
+                capsLockLidActionMenu
             );
+            settingsMenu.DropDownOpening += async (sender, e) =>
+            {
+                if (capsLockLidActionService is not null)
+                {
+                    await capsLockLidActionService.RefreshAsync();
+                }
+            };
 
             var customRunnersMenu = new CustomToolStripMenuItem(Strings.Menu_CustomRunners);
             customRunnersMenu.Click += (sender, e) => ShowOrActivateCustomRunnerWindow(
@@ -487,6 +513,49 @@ namespace RunCat365
             notifyIcon.Text = text;
         }
 
+        internal CapsLockLidActionService? LidActionService => capsLockLidActionService;
+
+        private void OnLidActionStateChanged(LidSettings settings)
+        {
+            var actionText = GetLidActionText(settings.EffectiveAction);
+            capsLockLidActionMenu.Text = $"{Strings.Menu_CapsLockLidAction} ({actionText})";
+            capsLockLidActionMenu.ToolTipText = $"AC: {GetLidActionText(settings.AcPower)} / DC: {GetLidActionText(settings.BatteryPower)}";
+            notifyIcon.ShowBalloonTip(
+                1800,
+                Application.ProductName ?? "RunCat 365",
+                $"{Strings.Menu_CapsLockLidAction}: {actionText}",
+                ToolTipIcon.Info
+            );
+        }
+
+        private void OnLidActionFailed(Exception exception)
+        {
+            notifyIcon.ShowBalloonTip(
+                5000,
+                Strings.Message_Warning,
+                exception.Message,
+                ToolTipIcon.Error
+            );
+        }
+
+        private static string GetLidActionText(LidAction action)
+        {
+            var isJapanese = string.Equals(
+                CultureInfo.CurrentUICulture.TwoLetterISOLanguageName,
+                "ja",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            return action switch
+            {
+                LidAction.Sleep => isJapanese ? "スリープ" : "Sleep",
+                LidAction.DoNothing => isJapanese ? "何もしない" : "Do nothing",
+                LidAction.Hibernate => isJapanese ? "休止状態" : "Hibernate",
+                LidAction.Shutdown => isJapanese ? "シャットダウン" : "Shut down",
+                _ => isJapanese ? "設定が混在" : "Mixed"
+            };
+        }
+
         internal void HideNotifyIcon()
         {
             notifyIcon.Visible = false;
@@ -515,6 +584,8 @@ namespace RunCat365
                     notifyIcon.ContextMenuStrip?.Dispose();
                     notifyIcon.Dispose();
                 }
+
+                capsLockLidActionService?.Dispose();
 
                 endlessGameForm?.Dispose();
                 customRunnerForm?.Dispose();
