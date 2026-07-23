@@ -94,6 +94,15 @@ namespace RunCat365.Properties {
         }
 
         /// <summary>
+        ///   Returns the localized string similar to Toggle lid action with Caps Lock.
+        /// </summary>
+        internal static string Menu_CapsLockLidAction {
+            get {
+                return ResourceManager.GetString("Menu_CapsLockLidAction", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Exit.
         /// </summary>
         internal static string Menu_Exit {
