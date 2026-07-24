@@ -40,3 +40,18 @@ Version numbers must be updated in **two** locations:
 
 - Certification typically takes 1-3 business days
 - If issues are found, fix them and resubmit
+
+## Notebook EditionをGitHub Releasesに公開する場合
+
+ノートPC向けの配布物は、通常版と同じリポジトリで別のプレリリースとして公開できます。
+
+1. `RunCat365/RunCat365.csproj` のバージョンを確認します。
+2. 現在のNotebook Editionのコミットに `notebook-v3.6.1` のようなタグを付けます。
+3. タグをGitHubへプッシュします。
+
+```powershell
+git tag notebook-v3.6.1
+git push origin notebook-v3.6.1
+```
+
+GitHub Actionsが `RunCat-Codex-Notebook-windows-x64.zip` を作成し、プレリリースに添付します。通常版の `v3.6.1` と同じバージョン番号でも、タグ名が違うため別配布物として扱えます。

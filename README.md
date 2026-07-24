@@ -21,6 +21,14 @@ RunCatの猫が、Windowsのタスクバーで走りながらCodexの利用量�
 
 三本線の表示設定では、Caps Lockで切り替える対象を「電源接続時」と「バッテリー使用時」に分けてオン／オフできます。両方をオフにすると、Caps Lockは通常の大文字入力に戻ります。
 
+## ノートPC版（Notebook Edition）
+
+このModは、ノートPCで使うことを想定した版としても配布できます。ノートPC版では、Caps Lockで「ふたを閉じたとき」のWindows設定を切り替えられます。電源接続時とバッテリー使用時を別々に対象にでき、現在の設定は3本線メニューで確認できます。
+
+GitHubのReleasesでは、ノートPC版は `RunCat-Codex-Notebook-windows-x64.zip` として配布します。通常版の `RunCat-Codex-windows-x64.zip` とは別のプレリリースです。ノートPC版を使う場合は、名前に `Notebook` が入っているZIPを選んでください。
+
+Windowsが「ふたを閉じたとき」の設定を提供していない機種では、Caps Lockを押しても設定は変わりません。その場合でも、通常のRunCat機能は利用できます。
+
 ## 小学生でもできるインストール
 
 1. GitHubの [Releases](https://github.com/TK-tqkoyakik/RunCat365-Codex/releases) を開きます。
@@ -98,7 +106,7 @@ dotnet publish Installer/RunCatCodexInstaller.csproj -c Release -r win-x64 --sel
 .\dev-restart-runcat.ps1
 ```
 
-GitHub Actionsは、`v1.0.0` のようなタグを付けてプッシュすると、Windows x64用ZIPを作り、Releaseに添付します。
+GitHub Actionsは、`v1.0.0` のようなタグを付けてプッシュすると通常版のWindows x64用ZIPを作り、Releaseに添付します。`notebook-v3.6.1` のように `notebook-` から始まるタグを付けると、`RunCat-Codex-Notebook-windows-x64.zip` をプレリリースとして作ります。
 
 ## 注意
 
