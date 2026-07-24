@@ -15,7 +15,9 @@ namespace RunCat365
             bool showTemperature,
             bool showCpuGraph,
             int dashboardScale,
-            bool showRefreshButton
+            bool showRefreshButton,
+            bool toggleLidActionOnAcPower,
+            bool toggleLidActionOnBatteryPower
         )
         {
             VisibleAiProviderIds = new HashSet<string>(visibleAiProviderIds, StringComparer.OrdinalIgnoreCase);
@@ -28,6 +30,8 @@ namespace RunCat365
             ShowCpuGraph = showCpuGraph;
             DashboardScale = Math.Clamp(dashboardScale, 80, 140);
             ShowRefreshButton = showRefreshButton;
+            ToggleLidActionOnAcPower = toggleLidActionOnAcPower;
+            ToggleLidActionOnBatteryPower = toggleLidActionOnBatteryPower;
         }
 
         internal HashSet<string> VisibleAiProviderIds { get; }
@@ -40,6 +44,8 @@ namespace RunCat365
         internal bool ShowCpuGraph { get; set; }
         internal int DashboardScale { get; set; }
         internal bool ShowRefreshButton { get; set; }
+        internal bool ToggleLidActionOnAcPower { get; set; }
+        internal bool ToggleLidActionOnBatteryPower { get; set; }
 
         internal bool HasSystemContent =>
             ShowCpu || ShowSystem || ShowUser || ShowIdle || ShowMemory || ShowTemperature || ShowCpuGraph;
@@ -60,7 +66,9 @@ namespace RunCat365
                 UserSettings.Default.ShowTemperature,
                 UserSettings.Default.ShowCpuGraph,
                 UserSettings.Default.DashboardScale,
-                UserSettings.Default.ShowRefreshButton
+                UserSettings.Default.ShowRefreshButton,
+                UserSettings.Default.ToggleLidActionOnAcPower,
+                UserSettings.Default.ToggleLidActionOnBatteryPower
             );
         }
 
@@ -76,7 +84,9 @@ namespace RunCat365
                 ShowTemperature,
                 ShowCpuGraph,
                 DashboardScale,
-                ShowRefreshButton
+                ShowRefreshButton,
+                ToggleLidActionOnAcPower,
+                ToggleLidActionOnBatteryPower
             );
         }
 
@@ -92,6 +102,8 @@ namespace RunCat365
             UserSettings.Default.ShowCpuGraph = ShowCpuGraph;
             UserSettings.Default.DashboardScale = DashboardScale;
             UserSettings.Default.ShowRefreshButton = ShowRefreshButton;
+            UserSettings.Default.ToggleLidActionOnAcPower = ToggleLidActionOnAcPower;
+            UserSettings.Default.ToggleLidActionOnBatteryPower = ToggleLidActionOnBatteryPower;
             UserSettings.Default.Save();
         }
     }
@@ -226,7 +238,10 @@ namespace RunCat365
         private readonly CheckBox showCpuGraphCheck;
         private readonly ComboBox dashboardScaleCombo;
         private readonly CheckBox showRefreshButtonCheck;
+        private readonly CheckBox toggleLidActionOnAcPowerCheck;
+        private readonly CheckBox toggleLidActionOnBatteryPowerCheck;
         private readonly CapsLockLidActionService? lidActionService;
+        private readonly Label lidActionStatusLabel;
         private readonly Button lidActionButton;
 
         internal DashboardDisplaySettings? Result { get; private set; }
@@ -375,18 +390,59 @@ namespace RunCat365
             showTemperatureCheck = AddSystemCheck(systemGroup, "温度", initialSettings.ShowTemperature, 168);
             showCpuGraphCheck = AddSystemCheck(systemGroup, "CPUグラフ", initialSettings.ShowCpuGraph, 196);
 
+            var lidGroup = new GroupBox
+            {
+                Text = "Caps Lockで切り替える対象",
+                ForeColor = TextColor,
+                Location = new Point(18, systemTop + 232),
+                Size = new Size(404, 178)
+            };
+            bodyPanel.Controls.Add(lidGroup);
+
+            lidActionStatusLabel = new Label
+            {
+                AutoSize = false,
+                Text = lidActionService is null ? "現在の設定：利用不可" : "現在の設定：確認中…",
+                ForeColor = SecondaryTextColor,
+                Location = new Point(18, 22),
+                Size = new Size(368, 38)
+            };
+            lidGroup.Controls.Add(lidActionStatusLabel);
+
             lidActionButton = new Button
             {
-                Text = lidActionService is null ? "ふた閉じ：利用不可" : "ふた閉じ：確認中…",
+                Text = "今すぐ切り替え",
                 Enabled = lidActionService is not null,
-                Location = new Point(18, systemTop + 238),
-                Size = new Size(210, 36),
+                Location = new Point(18, 64),
+                Size = new Size(180, 36),
                 UseVisualStyleBackColor = true
             };
             lidActionButton.Click += async (sender, e) => await ToggleLidActionAsync();
-            bodyPanel.Controls.Add(lidActionButton);
+            lidGroup.Controls.Add(lidActionButton);
 
-            bodyPanel.Height = Math.Max(650, lidActionButton.Bottom + 18);
+            toggleLidActionOnAcPowerCheck = new CheckBox
+            {
+                AutoSize = true,
+                Text = "電源接続時の設定を切り替える",
+                Checked = initialSettings.ToggleLidActionOnAcPower,
+                Enabled = lidActionService is not null,
+                ForeColor = TextColor,
+                Location = new Point(18, 108)
+            };
+            lidGroup.Controls.Add(toggleLidActionOnAcPowerCheck);
+
+            toggleLidActionOnBatteryPowerCheck = new CheckBox
+            {
+                AutoSize = true,
+                Text = "バッテリー使用時の設定を切り替える",
+                Checked = initialSettings.ToggleLidActionOnBatteryPower,
+                Enabled = lidActionService is not null,
+                ForeColor = TextColor,
+                Location = new Point(18, 136)
+            };
+            lidGroup.Controls.Add(toggleLidActionOnBatteryPowerCheck);
+
+            bodyPanel.Height = Math.Max(650, lidGroup.Bottom + 18);
             bodyScroll.AutoScrollMinSize = bodyPanel.Size;
 
             if (lidActionService is not null)
@@ -468,21 +524,28 @@ namespace RunCat365
             lidActionButton.Enabled = false;
             lidActionButton.Text = "ふた閉じ：切り替え中…";
             await lidActionService.ToggleAsync();
-            if (!IsDisposed) lidActionButton.Enabled = true;
+            if (!IsDisposed)
+            {
+                lidActionButton.Enabled = toggleLidActionOnAcPowerCheck.Checked
+                    || toggleLidActionOnBatteryPowerCheck.Checked;
+            }
         }
 
         private void HandleLidActionStateChanged(LidSettings settings)
         {
             if (IsDisposed) return;
-            lidActionButton.Enabled = true;
-            lidActionButton.Text = $"ふた閉じ：{GetLidActionText(settings.EffectiveAction)}";
+            lidActionButton.Enabled = toggleLidActionOnAcPowerCheck.Checked
+                || toggleLidActionOnBatteryPowerCheck.Checked;
+            lidActionStatusLabel.Text = $"電源接続時：{GetLidActionText(settings.AcPower)}\nバッテリー使用時：{GetLidActionText(settings.BatteryPower)}";
         }
 
         private void HandleLidActionFailed(Exception exception)
         {
             if (IsDisposed) return;
             lidActionButton.Enabled = false;
-            lidActionButton.Text = "ふた閉じ：利用不可";
+            toggleLidActionOnAcPowerCheck.Enabled = false;
+            toggleLidActionOnBatteryPowerCheck.Enabled = false;
+            lidActionStatusLabel.Text = "現在の設定：利用不可";
         }
 
         private static string GetLidActionText(LidAction action) => action switch
@@ -519,6 +582,8 @@ namespace RunCat365
                 result.DashboardScale = scale;
             }
             result.ShowRefreshButton = showRefreshButtonCheck.Checked;
+            result.ToggleLidActionOnAcPower = toggleLidActionOnAcPowerCheck.Checked;
+            result.ToggleLidActionOnBatteryPower = toggleLidActionOnBatteryPowerCheck.Checked;
             Result = result;
         }
     }
